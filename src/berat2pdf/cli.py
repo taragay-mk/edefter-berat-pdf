@@ -21,7 +21,7 @@ from berat2pdf.converter import ConversionItemResult, convert_batch
 
 app = typer.Typer(
     add_completion=False,
-    help="GİB e-Defter Berat XML/ZIP dosyalarını SaxonC + Playwright ile PDF'e dönüştürür.",
+    help="GİB e-Defter Berat XML/ZIP dosyalarını lxml + Playwright ile PDF'e dönüştürür.",
 )
 
 
@@ -45,9 +45,13 @@ def main(
         typer.Argument(help="XML/ZIP dosyası veya klasör yolu (varsayılan: mevcut dizin)."),
     ] = None,
     xsl: Annotated[
-        Path,
-        typer.Option("--xsl", "-x", help="XSLT şablon dosyası yolu."),
-    ] = Path("berat.xslt"),
+        Path | None,
+        typer.Option(
+            "--xsl",
+            "-x",
+            help="İsteğe bağlı XSLT 1.0 şablonu (yoksa dahili şablon kullanılır).",
+        ),
+    ] = None,
     output: Annotated[
         Path,
         typer.Option("--output", "-o", help="PDF çıktı klasörü."),
@@ -92,8 +96,8 @@ def main(
 
             summary = convert_batch(
                 target,
-                xsl,
                 output,
+                xsl_path=xsl,
                 recursive=recursive,
                 landscape=landscape,
                 on_item_done=on_done,
@@ -114,7 +118,11 @@ def main(
             console.print(f"[red]HATA[/red] {err_item.source_name} -> [red]{err_item.error}[/red]")
 
     _render_summary(
-        console, summary.total, summary.succeeded, summary.failed, output.expanduser().resolve()
+        console,
+        summary.total,
+        summary.succeeded,
+        summary.failed,
+        output.expanduser().resolve(),
     )
 
     if summary.failed > 0:

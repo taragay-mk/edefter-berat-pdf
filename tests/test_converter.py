@@ -1,4 +1,4 @@
-"""Unit and pipeline tests for berat2pdf."""
+"""Unit and pipeline tests for berat2pdf (lxml + Playwright, no saxonche)."""
 
 from __future__ import annotations
 
@@ -8,31 +8,82 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from saxonche import PySaxonProcessor
 from typer.testing import CliRunner
 
 from berat2pdf.cli import app
 from berat2pdf.converter import (
     ZipBombError,
-    _compile_stylesheet,
-    _transform_xml_to_html,
     convert_batch,
     decode_xml_bytes,
     discover_xml_sources,
+    parse_berat_xml,
     read_xml_source_bytes,
+    render_berat_html,
     resolve_unique_pdf_path,
 )
 
-SAMPLE_XSL = """<?xml version="1.0" encoding="UTF-8"?>
-<xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+GIB_BERAT_XML = """<?xml version="1.0" encoding="windows-1254"?>
+<edefter:berat xmlns:edefter="http://www.edefter.gov.tr"
+               xmlns:xbrli="http://www.xbrl.org/2003/instance"
+               xmlns:gl-cor="http://www.xbrl.org/int/gl/cor/2006-10-25"
+               xmlns:gl-bus="http://www.xbrl.org/int/gl/bus/2006-10-25"
+               xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
+               xmlns:xades="http://uri.etsi.org/01903/v1.3.2#">
+  <xbrli:xbrl>
+    <gl-cor:accountingEntries>
+      <gl-cor:documentInfo>
+        <gl-cor:entriesType>journal</gl-cor:entriesType>
+        <gl-cor:uniqueID>YEV202611000001</gl-cor:uniqueID>
+        <gl-cor:creationDate>2026-12-10</gl-cor:creationDate>
+        <gl-cor:entriesComment>2026/11 Yevmiye Defteri</gl-cor:entriesComment>
+        <gl-cor:periodCoveredStart>2026-11-01</gl-cor:periodCoveredStart>
+        <gl-cor:periodCoveredEnd>2026-11-30</gl-cor:periodCoveredEnd>
+        <gl-bus:sourceApplication>Luca</gl-bus:sourceApplication>
+      </gl-cor:documentInfo>
+      <gl-cor:entityInformation>
+        <gl-bus:entityPhoneNumber><gl-bus:phoneNumber>03120000000</gl-bus:phoneNumber></gl-bus:entityPhoneNumber>
+        <gl-bus:organizationIdentifiers>
+          <gl-bus:organizationIdentifier>1234567890</gl-bus:organizationIdentifier>
+          <gl-bus:organizationDescription>GÜNEŞ İNŞAAT A.Ş.</gl-bus:organizationDescription>
+        </gl-bus:organizationIdentifiers>
+        <gl-bus:organizationAddress>
+          <gl-bus:organizationAddressLine1>ÇANKAYA / ANKARA</gl-bus:organizationAddressLine1>
+        </gl-bus:organizationAddress>
+        <gl-bus:fiscalYearStart>2026-01-01</gl-bus:fiscalYearStart>
+        <gl-bus:fiscalYearEnd>2026-12-31</gl-bus:fiscalYearEnd>
+      </gl-cor:entityInformation>
+    </gl-cor:accountingEntries>
+    <gl-bus:totalDebit>1250450.75</gl-bus:totalDebit>
+    <gl-bus:totalCredit>1250450.75</gl-bus:totalCredit>
+  </xbrli:xbrl>
+  <ds:Signature>
+    <ds:SignedInfo>
+      <ds:Reference><ds:DigestValue>MUKELLEF_DIGEST</ds:DigestValue></ds:Reference>
+    </ds:SignedInfo>
+    <ds:KeyInfo>
+      <ds:X509Data><ds:X509SubjectName>CN=GÜNEŞ İNŞAAT A.Ş.</ds:X509SubjectName></ds:X509Data>
+    </ds:KeyInfo>
+    <xades:SigningTime>2026-12-10T10:15:00+03:00</xades:SigningTime>
+  </ds:Signature>
+  <ds:Signature>
+    <ds:SignedInfo>
+      <ds:Reference><ds:DigestValue>GIB_DIGEST</ds:DigestValue></ds:Reference>
+    </ds:SignedInfo>
+    <ds:KeyInfo>
+      <ds:X509Data>
+        <ds:X509SubjectName>CN=Gelir İdaresi Başkanlığı</ds:X509SubjectName>
+      </ds:X509Data>
+    </ds:KeyInfo>
+    <xades:SigningTime>2026-12-10T10:16:05+03:00</xades:SigningTime>
+  </ds:Signature>
+</edefter:berat>
+"""
+
+SAMPLE_XSL_1_0 = """<?xml version="1.0" encoding="UTF-8"?>
+<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
   <xsl:output method="html" encoding="UTF-8"/>
   <xsl:template match="/berat">
-    <html>
-      <body>
-        <h1><xsl:value-of select="unvan"/></h1>
-        <p><xsl:value-of select="donem"/></p>
-      </body>
-    </html>
+    <html><body><h1><xsl:value-of select="unvan"/></h1></body></html>
   </xsl:template>
 </xsl:stylesheet>
 """
@@ -53,7 +104,6 @@ def test_decode_xml_bytes_turkish_encodings() -> None:
 
     assert "ŞİRİNOĞLU" in decode_xml_bytes(sample.encode("utf-8-sig"))
     assert "ŞİRİNOĞLU" in decode_xml_bytes(sample.encode("utf-8"))
-    # cp1254 handles Euro sign (0x80) and Turkish chars; iso-8859-9 handles 0x81 where cp1254 fails
     assert "€ ŞİRİNOĞLU" in decode_xml_bytes("€ ŞİRİNOĞLU".encode("cp1254"))
     assert "ŞİRİNOĞLU" in decode_xml_bytes(b"\x81 " + "ŞİRİNOĞLU".encode("iso-8859-9"))
 
@@ -109,22 +159,22 @@ def test_resolve_unique_pdf_path_prevents_overwrite(tmp_path: Path) -> None:
     assert p2.name == "berat_3.pdf"
 
 
-def test_saxonche_compiles_once_and_transforms_cp1254_xml(tmp_path: Path) -> None:
-    xsl_path = tmp_path / "berat.xslt"
-    xsl_path.write_text(SAMPLE_XSL, encoding="utf-8")
-    xml_text_src = (
-        '<?xml version="1.0" encoding="windows-1254"?>'
-        "<berat><unvan>GÜNEŞ A.Ş.</unvan><donem>11</donem></berat>"
-    )
-    xml_bytes = xml_text_src.encode("cp1254")
-    xml_text = decode_xml_bytes(xml_bytes)
+def test_parse_and_render_gib_berat_cp1254_without_xslt() -> None:
+    xml_text = decode_xml_bytes(GIB_BERAT_XML.encode("cp1254"))
+    doc = parse_berat_xml(xml_text, source_name="GIB-1234567890-202611-YB-000000.xml")
 
-    with PySaxonProcessor(license=False) as proc:
-        exe = _compile_stylesheet(proc, xsl_path)
-        html = _transform_xml_to_html(proc, exe, xml_text)
+    assert doc.book_type == "YEVMİYE DEFTERİ BERATI"
+    assert doc.gib_approved is True
+    assert doc.tax_id == "1234567890"
+    assert doc.entity_name == "GÜNEŞ İNŞAAT A.Ş."
+    assert len(doc.signatures) == 2
 
-    assert "<h1>GÜNEŞ A.Ş.</h1>" in html
-    assert "<p>11</p>" in html
+    html_out = render_berat_html(doc, landscape=True)
+    assert "A4 landscape" in html_out
+    assert "GİB ONAYLI BERAT" in html_out
+    assert "1.250.450,75 TRY" in html_out
+    assert "01.11.2026 – 30.11.2026" in html_out
+    assert "CN=Gelir İdaresi Başkanlığı" in html_out
 
 
 class _FakePage:
@@ -176,13 +226,10 @@ class _FakePlaywrightCM:
         return None
 
 
-def test_convert_batch_continues_on_error_and_handles_collisions(
+def test_convert_batch_builtin_and_optional_lxml_xslt_with_error_handling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    xsl_path = tmp_path / "berat.xslt"
-    xsl_path.write_text(SAMPLE_XSL, encoding="utf-8")
-
-    ok_xml = b"<berat><unvan>ALFA LTD</unvan><donem>2026-10</donem></berat>"
+    ok_xml = GIB_BERAT_XML.encode("cp1254")
     bad_xml = b"<berat><unvan>BROKEN"
 
     (tmp_path / "berat.xml").write_bytes(ok_xml)
@@ -194,7 +241,7 @@ def test_convert_batch_continues_on_error_and_handles_collisions(
     monkeypatch.setattr("berat2pdf.converter.sync_playwright", lambda: _FakePlaywrightCM(calls))
 
     out_dir = tmp_path / "out_pdfs"
-    summary = convert_batch(tmp_path, xsl_path, out_dir, landscape=True)
+    summary = convert_batch(tmp_path, out_dir, landscape=True)
 
     assert summary.total == 3
     assert summary.succeeded == 2
@@ -206,15 +253,25 @@ def test_convert_batch_continues_on_error_and_handles_collisions(
     launch_ops = [c for c in calls if c["op"] == "launch"]
     pdf_ops = [c for c in calls if c["op"] == "pdf"]
     assert len(launch_ops) == 1
-    assert all(p["landscape"] is True and "ALFA LTD" in p["html"] for p in pdf_ops)
+    assert all(p["landscape"] is True and "GÜNEŞ İNŞAAT A.Ş." in p["html"] for p in pdf_ops)
+
+    # Also test optional XSLT 1.0 stylesheet via lxml.etree.XSLT
+    xsl_path = tmp_path / "custom.xslt"
+    xsl_path.write_text(SAMPLE_XSL_1_0, encoding="utf-8")
+    custom_dir = tmp_path / "custom_in"
+    custom_dir.mkdir()
+    (custom_dir / "simple.xml").write_bytes(b"<berat><unvan>OZEL XSL</unvan></berat>")
+    xsl_out = tmp_path / "xsl_pdfs"
+    xsl_summary = convert_batch(custom_dir, xsl_out, xsl_path=xsl_path)
+    assert xsl_summary.succeeded == 1
+    xsl_pdfs = [c for c in calls if c["op"] == "pdf"]
+    assert "<h1>OZEL XSL</h1>" in xsl_pdfs[-1]["html"]
 
 
-def test_cli_defaults_to_cwd_and_returns_exit_code_1_on_errors(
+def test_cli_defaults_to_cwd_without_xsl_and_exits_1_on_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    xsl_path = tmp_path / "berat.xslt"
-    xsl_path.write_text(SAMPLE_XSL, encoding="utf-8")
-    (tmp_path / "ok.xml").write_bytes(b"<berat><unvan>BETA</unvan><donem>12</donem></berat>")
+    (tmp_path / "ok.xml").write_bytes(GIB_BERAT_XML.encode("cp1254"))
     (tmp_path / "bad.xml").write_bytes(b"<berat><unvan>UNCLOSED")
 
     calls: list[dict[str, Any]] = []

@@ -12,6 +12,7 @@ build/
 *.zip
 *.xml
 *.pdf
+*.xlsx
 *.log
 pdfs/
 

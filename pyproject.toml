@@ -5,14 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "edefter-berat-pdf"
 version = "1.0.0"
-description = "GİB e-Defter Berat XML ve (iç içe) ZIP dosyalarından lxml + Playwright ile XSLT/JVM gerektirmeyen modern PDF dönüştürücü CLI."
+description = "GİB e-Defter Berat XML/ZIP dosyalarından lxml + Playwright + openpyxl ile PDF ve Excel raporu üreten CLI aracı."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [{ name = "Ahmetcan Tekince" }]
-keywords = ["edefter", "berat", "lxml", "playwright", "pdf", "turkey", "accounting"]
+keywords = ["edefter", "berat", "xslt", "lxml", "playwright", "openpyxl", "pdf", "excel", "turkey", "accounting"]
 dependencies = [
     "lxml>=5.0.0",
+    "openpyxl>=3.1.2",
     "playwright>=1.45.0",
     "rich>=13.7.0",
     "typer>=0.12.0",

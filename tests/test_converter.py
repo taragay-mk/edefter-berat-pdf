@@ -30,51 +30,77 @@ GIB_BERAT_XML = """<?xml version="1.0" encoding="windows-1254"?>
                xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
                xmlns:xades="http://uri.etsi.org/01903/v1.3.2#">
   <xbrli:xbrl>
+    <xbrli:context id="journal_context">
+      <xbrli:entity>
+        <xbrli:identifier scheme="http://www.gib.gov.tr">6340432747</xbrli:identifier>
+        <xbrli:segment>
+          <gl-bus:numberOfEntries>206</gl-bus:numberOfEntries>
+          <gl-cor:uniqueID>7bd7af22-41c7-4c55-b81a-91b8d6670ce9</gl-cor:uniqueID>
+          <gl-bus:measurableQuantity>1.75</gl-bus:measurableQuantity>
+        </xbrli:segment>
+      </xbrli:entity>
+    </xbrli:context>
     <gl-cor:accountingEntries>
       <gl-cor:documentInfo>
         <gl-cor:entriesType>journal</gl-cor:entriesType>
-        <gl-cor:uniqueID>YEV202611000001</gl-cor:uniqueID>
-        <gl-cor:creationDate>2026-12-10</gl-cor:creationDate>
-        <gl-cor:entriesComment>2026/11 Yevmiye Defteri</gl-cor:entriesComment>
-        <gl-cor:periodCoveredStart>2026-11-01</gl-cor:periodCoveredStart>
-        <gl-cor:periodCoveredEnd>2026-11-30</gl-cor:periodCoveredEnd>
-        <gl-bus:sourceApplication>Luca</gl-bus:sourceApplication>
+        <gl-cor:uniqueID>YEV202603000003</gl-cor:uniqueID>
+        <gl-cor:creationDate>2026-07-13</gl-cor:creationDate>
+        <gl-bus:creator>SMMM AREVA SMMM LTD.ŞTİ.</gl-bus:creator>
+        <gl-cor:entriesComment>01 Mart 2026 - 31 Mart 2026 yevmiye beratı.</gl-cor:entriesComment>
+        <gl-cor:periodCoveredStart>2026-03-01</gl-cor:periodCoveredStart>
+        <gl-cor:periodCoveredEnd>2026-03-31</gl-cor:periodCoveredEnd>
+        <gl-bus:sourceApplication>LUCA E-DEFTER</gl-bus:sourceApplication>
       </gl-cor:documentInfo>
       <gl-cor:entityInformation>
-        <gl-bus:entityPhoneNumber><gl-bus:phoneNumber>03120000000</gl-bus:phoneNumber></gl-bus:entityPhoneNumber>
         <gl-bus:organizationIdentifiers>
-          <gl-bus:organizationIdentifier>1234567890</gl-bus:organizationIdentifier>
-          <gl-bus:organizationDescription>GÜNEŞ İNŞAAT A.Ş.</gl-bus:organizationDescription>
+          <gl-bus:organizationIdentifier>Odak Metalurji Lojistik A.Ş</gl-bus:organizationIdentifier>
+          <gl-bus:organizationDescription>Kurum Unvanı</gl-bus:organizationDescription>
         </gl-bus:organizationIdentifiers>
         <gl-bus:organizationAddress>
-          <gl-bus:organizationAddressLine1>ÇANKAYA / ANKARA</gl-bus:organizationAddressLine1>
+          <gl-bus:organizationAddressStreet>bahçelievler</gl-bus:organizationAddressStreet>
+          <gl-bus:organizationAddressCity>Hatay</gl-bus:organizationAddressCity>
         </gl-bus:organizationAddress>
         <gl-bus:fiscalYearStart>2026-01-01</gl-bus:fiscalYearStart>
         <gl-bus:fiscalYearEnd>2026-12-31</gl-bus:fiscalYearEnd>
+        <gl-bus:accountantInformation>
+          <gl-bus:accountantName>SMMM AREVA SMMM LTD.ŞTİ.</gl-bus:accountantName>
+        </gl-bus:accountantInformation>
       </gl-cor:entityInformation>
+      <gl-cor:entryHeader>
+        <gl-cor:entryDetail>
+          <gl-cor:account>
+            <gl-cor:accountMainID>391</gl-cor:accountMainID>
+            <gl-cor:accountMainDescription>Hesaplanan KDV</gl-cor:accountMainDescription>
+          </gl-cor:account>
+          <gl-cor:amount>2553853.68</gl-cor:amount>
+          <gl-cor:debitCreditCode>D</gl-cor:debitCreditCode>
+        </gl-cor:entryDetail>
+        <gl-cor:entryDetail>
+          <gl-cor:account>
+            <gl-cor:accountMainID>391</gl-cor:accountMainID>
+            <gl-cor:accountMainDescription>Hesaplanan KDV</gl-cor:accountMainDescription>
+          </gl-cor:account>
+          <gl-cor:amount>2672665.56</gl-cor:amount>
+          <gl-cor:debitCreditCode>C</gl-cor:debitCreditCode>
+        </gl-cor:entryDetail>
+      </gl-cor:entryHeader>
     </gl-cor:accountingEntries>
-    <gl-bus:totalDebit>1250450.75</gl-bus:totalDebit>
-    <gl-bus:totalCredit>1250450.75</gl-bus:totalCredit>
   </xbrli:xbrl>
   <ds:Signature>
-    <ds:SignedInfo>
-      <ds:Reference><ds:DigestValue>MUKELLEF_DIGEST</ds:DigestValue></ds:Reference>
-    </ds:SignedInfo>
+    <ds:SignatureValue>MUKELLEF_SIG</ds:SignatureValue>
     <ds:KeyInfo>
-      <ds:X509Data><ds:X509SubjectName>CN=GÜNEŞ İNŞAAT A.Ş.</ds:X509SubjectName></ds:X509Data>
+      <ds:X509Data><ds:X509SubjectName>CN=Odak Metalurji</ds:X509SubjectName></ds:X509Data>
     </ds:KeyInfo>
-    <xades:SigningTime>2026-12-10T10:15:00+03:00</xades:SigningTime>
+    <xades:SigningTime>2026-07-13T10:15:00+03:00</xades:SigningTime>
   </ds:Signature>
   <ds:Signature>
-    <ds:SignedInfo>
-      <ds:Reference><ds:DigestValue>GIB_DIGEST</ds:DigestValue></ds:Reference>
-    </ds:SignedInfo>
+    <ds:SignatureValue>GIB_SIG</ds:SignatureValue>
     <ds:KeyInfo>
       <ds:X509Data>
         <ds:X509SubjectName>CN=Gelir İdaresi Başkanlığı</ds:X509SubjectName>
       </ds:X509Data>
     </ds:KeyInfo>
-    <xades:SigningTime>2026-12-10T10:16:05+03:00</xades:SigningTime>
+    <xades:SigningTime>2026-07-13T10:16:05+03:00</xades:SigningTime>
   </ds:Signature>
 </edefter:berat>
 """
@@ -161,20 +187,28 @@ def test_resolve_unique_pdf_path_prevents_overwrite(tmp_path: Path) -> None:
 
 def test_parse_and_render_gib_berat_cp1254_without_xslt() -> None:
     xml_text = decode_xml_bytes(GIB_BERAT_XML.encode("cp1254"))
-    doc = parse_berat_xml(xml_text, source_name="GIB-1234567890-202611-YB-000000.xml")
+    doc = parse_berat_xml(xml_text, source_name="GIB-6340432747-202603-YB-000000.xml")
 
     assert doc.book_type == "YEVMİYE DEFTERİ BERATI"
     assert doc.gib_approved is True
-    assert doc.tax_id == "1234567890"
-    assert doc.entity_name == "GÜNEŞ İNŞAAT A.Ş."
+    assert doc.tax_id == "6340432747"
+    assert doc.entity_name == "Odak Metalurji Lojistik A.Ş"
+    assert doc.document_id == "YEV202603000003"
+    assert doc.ettn == "7bd7af22-41c7-4c55-b81a-91b8d6670ce9"
+    assert doc.entry_count == "206"
+    assert doc.book_size_mb == "1.75"
+    assert len(doc.tax_rows) == 1
+    assert doc.tax_rows[0].account_code == "391"
     assert len(doc.signatures) == 2
 
     html_out = render_berat_html(doc, landscape=True)
     assert "A4 landscape" in html_out
     assert "GİB ONAYLI BERAT" in html_out
-    assert "1.250.450,75 TRY" in html_out
-    assert "01.11.2026 – 30.11.2026" in html_out
-    assert "CN=Gelir İdaresi Başkanlığı" in html_out
+    assert "2.553.853,68" in html_out
+    assert "2.672.665,56" in html_out
+    assert "01.03.2026 – 31.03.2026" in html_out
+    assert "MUKELLEF_SIG" in html_out
+    assert "GIB_SIG" in html_out
 
 
 class _FakePage:
@@ -226,15 +260,16 @@ class _FakePlaywrightCM:
         return None
 
 
-def test_convert_batch_builtin_and_optional_lxml_xslt_with_error_handling(
+def test_convert_batch_skips_non_berat_handles_collisions_and_optional_xslt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ok_xml = GIB_BERAT_XML.encode("cp1254")
     bad_xml = b"<berat><unvan>BROKEN"
+    non_berat = b'<edefter:defter xmlns:edefter="http://www.edefter.gov.tr"/>'
 
     (tmp_path / "berat.xml").write_bytes(ok_xml)
     (tmp_path / "pack.zip").write_bytes(
-        _make_zip_bytes({"berat.xml": ok_xml, "broken.xml": bad_xml})
+        _make_zip_bytes({"berat.xml": ok_xml, "broken.xml": bad_xml, "634-Y-0.xml": non_berat})
     )
 
     calls: list[dict[str, Any]] = []
@@ -243,19 +278,20 @@ def test_convert_batch_builtin_and_optional_lxml_xslt_with_error_handling(
     out_dir = tmp_path / "out_pdfs"
     summary = convert_batch(tmp_path, out_dir, landscape=True)
 
-    assert summary.total == 3
+    assert summary.total == 4
     assert summary.succeeded == 2
+    assert summary.skipped == 1
     assert summary.failed == 1
     assert (out_dir / "berat.pdf").is_file()
     assert (out_dir / "berat_2.pdf").is_file()
     assert not (out_dir / "broken.pdf").exists()
+    assert not (out_dir / "634-Y-0.pdf").exists()
 
     launch_ops = [c for c in calls if c["op"] == "launch"]
     pdf_ops = [c for c in calls if c["op"] == "pdf"]
     assert len(launch_ops) == 1
-    assert all(p["landscape"] is True and "GÜNEŞ İNŞAAT A.Ş." in p["html"] for p in pdf_ops)
+    assert all(p["landscape"] is True and "Odak Metalurji" in p["html"] for p in pdf_ops)
 
-    # Also test optional XSLT 1.0 stylesheet via lxml.etree.XSLT
     xsl_path = tmp_path / "custom.xslt"
     xsl_path.write_text(SAMPLE_XSL_1_0, encoding="utf-8")
     custom_dir = tmp_path / "custom_in"

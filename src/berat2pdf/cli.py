@@ -17,7 +17,7 @@ from rich.progress import (
 )
 from rich.table import Table
 
-from berat2pdf.converter import ConversionItemResult, convert_batch
+from berat2pdf.converter import ConversionItemResult, ConversionSummary, convert_batch
 
 app = typer.Typer(
     add_completion=False,
@@ -25,15 +25,22 @@ app = typer.Typer(
 )
 
 
-def _render_summary(
-    console: Console, summary_total: int, ok: int, fail: int, out_dir: Path
-) -> None:
+def _render_summary(console: Console, summary: ConversionSummary, out_dir: Path) -> None:
     table = Table(title="e-Defter Berat PDF Özeti", show_header=True, header_style="bold cyan")
     table.add_column("Toplam", justify="right", style="bold")
     table.add_column("Başarılı", justify="right", style="green")
-    table.add_column("Hatalı", justify="right", style="red" if fail else "dim")
+    table.add_column(
+        "Atlanan (Defter/DR)", justify="right", style="yellow" if summary.skipped else "dim"
+    )
+    table.add_column("Hatalı", justify="right", style="red" if summary.failed else "dim")
     table.add_column("Çıktı Klasörü", style="blue")
-    table.add_row(str(summary_total), str(ok), str(fail), str(out_dir))
+    table.add_row(
+        str(summary.total),
+        str(summary.succeeded),
+        str(summary.skipped),
+        str(summary.failed),
+        str(out_dir),
+    )
     console.print()
     console.print(table)
 
@@ -49,7 +56,7 @@ def main(
         typer.Option(
             "--xsl",
             "-x",
-            help="İsteğe bağlı XSLT 1.0 şablonu (yoksa dahili şablon kullanılır).",
+            help="İsteğe bağlı XSLT şablonu (yoksa dahili Python şablonu kullanılır).",
         ),
     ] = None,
     output: Annotated[
@@ -83,14 +90,19 @@ def main(
 
             def on_done(idx: int, total: int, item: ConversionItemResult) -> None:
                 progress.update(task_id, total=total, completed=idx)
-                if item.success and item.output_path is not None:
+                if item.skipped:
                     progress.console.print(
-                        f"[green]OK[/green]   ({item.duration_sec:.2f}s) "
+                        f"[yellow]ATLANDI[/yellow] ({item.duration_sec:.2f}s) "
+                        f"{item.source_name} (berat değil)"
+                    )
+                elif item.success and item.output_path is not None:
+                    progress.console.print(
+                        f"[green]OK[/green]      ({item.duration_sec:.2f}s) "
                         f"{item.source_name} -> [cyan]{item.output_path.name}[/cyan]"
                     )
                 else:
                     progress.console.print(
-                        f"[red]HATA[/red] ({item.duration_sec:.2f}s) "
+                        f"[red]HATA[/red]    ({item.duration_sec:.2f}s) "
                         f"{item.source_name} -> [red]{item.error}[/red]"
                     )
 
@@ -117,13 +129,7 @@ def main(
         for err_item in failed_discovery:
             console.print(f"[red]HATA[/red] {err_item.source_name} -> [red]{err_item.error}[/red]")
 
-    _render_summary(
-        console,
-        summary.total,
-        summary.succeeded,
-        summary.failed,
-        output.expanduser().resolve(),
-    )
+    _render_summary(console, summary, output.expanduser().resolve())
 
     if summary.failed > 0:
         raise typer.Exit(code=1)

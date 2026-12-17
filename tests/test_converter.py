@@ -17,6 +17,7 @@ from berat2pdf.converter import (
     clean_html_control_chars,
     compile_xslt_bytes,
     convert_batch,
+    ensure_html_title,
     normalize_xslt_to_1_0,
     resolve_unique_pdf_path,
     resolve_xslt_bytes,
@@ -133,6 +134,26 @@ def test_resolve_unique_pdf_path_prevents_overwrite(tmp_path: Path) -> None:
     assert resolve_unique_pdf_path(out_dir, "berat", reserved).name == "berat_3.pdf"
 
 
+def test_ensure_html_title_injects_or_replaces_missing_or_blank() -> None:
+    with_head = ensure_html_title(
+        "<html><head><meta charset='utf-8'></head><body></body></html>", "KB-01"
+    )
+    assert "<head><title>KB-01</title><meta charset='utf-8'></head>" in with_head
+
+    no_head = ensure_html_title("<html><body>Hi</body></html>", "YB-01")
+    assert no_head == "<html><head><title>YB-01</title></head><body>Hi</body></html>"
+
+    empty_title = ensure_html_title("<html><head><title>  </title></head></html>", "KB-02")
+    assert "<title>KB-02</title>" in empty_title
+
+    about_blank = ensure_html_title("<html><head><title>about:blank</title></head></html>", "KB-03")
+    assert "<title>KB-03</title>" in about_blank
+    assert "about:blank" not in about_blank
+
+    existing = ensure_html_title("<html><head><title>Özel Berat</title></head></html>", "KB-04")
+    assert "<title>Özel Berat</title>" in existing
+
+
 class _FakePage:
     def __init__(self, calls: list[dict[str, Any]]) -> None:
         self.calls = calls
@@ -238,6 +259,8 @@ def test_convert_batch_with_embedded_xslt_dedup_collisions_and_excel(
     assert len(launch_ops) == 1
     assert len(pdf_ops) == 2
     assert all(p["landscape"] is True for p in pdf_ops)
+    assert "<title>GIB-123-202501-KB-0</title>" in pdf_ops[0]["html"]
+    assert "<title>GIB-123-202501-YB-0</title>" in pdf_ops[1]["html"]
 
     wb = load_workbook(summary.excel_path)
     ws = wb["Berat Bilgileri"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 import re
 import shutil
@@ -29,6 +30,9 @@ from berat2pdf.report import default_excel_path, sort_berat_records, write_berat
 
 XSL_NS = "http://www.w3.org/1999/XSL/Transform"
 _CONTROL_CHAR_RE = re.compile(r"[\x80-\x9f]")
+_TITLE_TAG_RE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_HEAD_OPEN_RE = re.compile(r"<head\b[^>]*>", re.IGNORECASE)
+_HTML_OPEN_RE = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +66,31 @@ def _short_error(exc: Exception, limit: int = 240) -> str:
 def clean_html_control_chars(html_str: str) -> str:
     """Strip C1 control characters (128 <= ord(c) <= 159) from transformed HTML."""
     return _CONTROL_CHAR_RE.sub("", html_str)
+
+
+def ensure_html_title(html_str: str, title: str) -> str:
+    """Ensure rendered HTML has a non-empty <title> so PDF viewers do not show about:blank."""
+    clean_title = title.strip() or "berat"
+    title_tag = f"<title>{html.escape(clean_title, quote=False)}</title>"
+
+    title_match = _TITLE_TAG_RE.search(html_str)
+    if title_match is not None:
+        existing = title_match.group(1).strip()
+        if existing and existing.lower() != "about:blank":
+            return html_str
+        return f"{html_str[: title_match.start()]}{title_tag}{html_str[title_match.end() :]}"
+
+    head_match = _HEAD_OPEN_RE.search(html_str)
+    if head_match is not None:
+        return f"{html_str[: head_match.end()]}{title_tag}{html_str[head_match.end() :]}"
+
+    html_match = _HTML_OPEN_RE.search(html_str)
+    if html_match is not None:
+        return (
+            f"{html_str[: html_match.end()]}<head>{title_tag}</head>{html_str[html_match.end() :]}"
+        )
+
+    return f"<head>{title_tag}</head>{html_str}"
 
 
 def normalize_xslt_to_1_0(xslt_bytes: bytes) -> etree._Element:
@@ -255,6 +284,7 @@ def convert_batch(
                         pdf_path = resolve_unique_pdf_path(
                             resolved_out, rec.source.xml_stem, reserved_paths
                         )
+                        html_str = ensure_html_title(html_str, pdf_path.stem)
                         page.set_content(html_str, wait_until="load", timeout=60_000)
                         page.pdf(
                             path=str(pdf_path),

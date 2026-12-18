@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import io
-import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import make_gib_xml, make_zip_bytes
 from lxml import etree
 from openpyxl import load_workbook
 from typer.testing import CliRunner
@@ -23,51 +22,6 @@ from berat2pdf.converter import (
     resolve_xslt_bytes,
     transform_xml_with_xslt,
 )
-
-
-def _make_gib_xml(
-    *,
-    entries_type: str = "journal",
-    unique_id: str = "YEV202501000001",
-    ettn: str = "7bd7af22-41c7-4c55-b81a-91b8d6670ce9",
-    gib_approved: bool = True,
-    encoding: str = "utf-8",
-) -> bytes:
-    counter = (
-        "<xades:CounterSignature><ds:Signature/></xades:CounterSignature>" if gib_approved else ""
-    )
-    return f"""<?xml version="1.0" encoding="{encoding}"?>
-<edefter:berat xmlns:edefter="http://www.edefter.gov.tr"
-               xmlns:xbrli="http://www.xbrl.org/2003/instance"
-               xmlns:gl-cor="http://www.xbrl.org/int/gl/cor/2006-10-25"
-               xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
-               xmlns:xades="http://uri.etsi.org/01903/v1.3.2#">
-  <xbrli:xbrl>
-    <xbrli:context id="c1"><xbrli:entity>
-      <xbrli:identifier scheme="http://www.gib.gov.tr">6340432747</xbrli:identifier>
-      <xbrli:segment><gl-cor:uniqueID>{ettn}</gl-cor:uniqueID></xbrli:segment>
-    </xbrli:entity></xbrli:context>
-    <gl-cor:accountingEntries><gl-cor:documentInfo>
-      <gl-cor:entriesType>{entries_type}</gl-cor:entriesType>
-      <gl-cor:uniqueID>{unique_id}</gl-cor:uniqueID>
-      <gl-cor:creationDate>2025-04-10</gl-cor:creationDate>
-      <gl-cor:entriesComment>GÜNEŞ A.Ş. Beratı</gl-cor:entriesComment>
-      <gl-cor:periodCoveredStart>2025-01-01</gl-cor:periodCoveredStart>
-    </gl-cor:documentInfo></gl-cor:accountingEntries>
-  </xbrli:xbrl>
-  <ds:Signature><ds:Object><xades:QualifyingProperties><xades:UnsignedProperties>
-    {counter}
-  </xades:UnsignedProperties></xades:QualifyingProperties></ds:Object></ds:Signature>
-</edefter:berat>""".encode(encoding)
-
-
-def _make_zip_bytes(entries: dict[str, bytes]) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for name, data in entries.items():
-            zf.writestr(name, data)
-    return buf.getvalue()
-
 
 XSLT_2_0_WITH_CHARMAP = b"""<?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet version="2.0"
@@ -100,7 +54,7 @@ def test_xslt_2_0_normalization_and_control_char_cleanup() -> None:
     assert "use-character-maps" not in output_el.attrib
 
     compiled = compile_xslt_bytes(XSLT_2_0_WITH_CHARMAP)
-    xml_root = etree.fromstring(_make_gib_xml(unique_id="KEB202501"))
+    xml_root = etree.fromstring(make_gib_xml(unique_id="KEB202501"))
     html_out = transform_xml_with_xslt(compiled, xml_root)
     assert "<h1>KEB202501</h1>" in html_out
     assert "GÜNEŞ A.Ş." in html_out
@@ -206,20 +160,20 @@ class _FakePlaywrightCM:
 def test_convert_batch_with_embedded_xslt_dedup_collisions_and_excel(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    yb_unsigned = _make_gib_xml(
+    yb_unsigned = make_gib_xml(
         entries_type="journal",
         unique_id="YEV1",
         ettn="ettn-y-1",
         gib_approved=False,
         encoding="cp1254",
     )
-    yb_gib = _make_gib_xml(
+    yb_gib = make_gib_xml(
         entries_type="journal",
         unique_id="YEV1",
         ettn="ettn-y-1",
         gib_approved=True,
     )
-    kb_gib = _make_gib_xml(
+    kb_gib = make_gib_xml(
         entries_type="ledger",
         unique_id="KEB1",
         ettn="ettn-k-1",
@@ -228,7 +182,7 @@ def test_convert_batch_with_embedded_xslt_dedup_collisions_and_excel(
 
     zip_a = tmp_path / "a.zip"
     zip_a.write_bytes(
-        _make_zip_bytes(
+        make_zip_bytes(
             {
                 "berat.xslt": XSLT_2_0_WITH_CHARMAP,
                 "123-202501-YB-0.xml": yb_unsigned,
@@ -239,7 +193,7 @@ def test_convert_batch_with_embedded_xslt_dedup_collisions_and_excel(
         )
     )
     zip_b = tmp_path / "b.zip"
-    zip_b.write_bytes(_make_zip_bytes({"GIB-123-202501-KB-0.xml": kb_gib}))
+    zip_b.write_bytes(make_zip_bytes({"GIB-123-202501-KB-0.xml": kb_gib}))
 
     calls: list[dict[str, Any]] = []
     monkeypatch.setattr("berat2pdf.converter.sync_playwright", lambda: _FakePlaywrightCM(calls))
@@ -272,7 +226,7 @@ def test_convert_batch_with_embedded_xslt_dedup_collisions_and_excel(
 def test_cli_no_pdf_and_exit_code_1_on_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "123-202501-KB-0.xml").write_bytes(_make_gib_xml(entries_type="ledger"))
+    (tmp_path / "123-202501-KB-0.xml").write_bytes(make_gib_xml(entries_type="ledger"))
     (tmp_path / "bad-YB-0.xml").write_bytes(b"<unclosed>")
     monkeypatch.chdir(tmp_path)
 

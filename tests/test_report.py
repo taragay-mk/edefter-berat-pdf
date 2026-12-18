@@ -4,43 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from conftest import make_gib_xml
 from openpyxl import load_workbook
 
 from berat2pdf.parser import XmlSource, decode_xml_bytes, parse_berat_record
 from berat2pdf.report import COLUMNS, SHEET_NAME, sort_berat_records, write_berat_excel
-
-
-def _make_gib_xml(
-    *,
-    entries_type: str,
-    period_start: str,
-    unique_id: str,
-    creation_date: str,
-    ettn: str,
-    vkn: str,
-) -> bytes:
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<edefter:berat xmlns:edefter="http://www.edefter.gov.tr"
-               xmlns:xbrli="http://www.xbrl.org/2003/instance"
-               xmlns:gl-cor="http://www.xbrl.org/int/gl/cor/2006-10-25"
-               xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
-               xmlns:xades="http://uri.etsi.org/01903/v1.3.2#">
-  <xbrli:xbrl>
-    <xbrli:context id="c1"><xbrli:entity>
-      <xbrli:identifier scheme="http://www.gib.gov.tr">{vkn}</xbrli:identifier>
-      <xbrli:segment><gl-cor:uniqueID>{ettn}</gl-cor:uniqueID></xbrli:segment>
-    </xbrli:entity></xbrli:context>
-    <gl-cor:accountingEntries><gl-cor:documentInfo>
-      <gl-cor:entriesType>{entries_type}</gl-cor:entriesType>
-      <gl-cor:uniqueID>{unique_id}</gl-cor:uniqueID>
-      <gl-cor:creationDate>{creation_date}</gl-cor:creationDate>
-      <gl-cor:periodCoveredStart>{period_start}</gl-cor:periodCoveredStart>
-    </gl-cor:documentInfo></gl-cor:accountingEntries>
-  </xbrli:xbrl>
-  <ds:Signature><ds:Object><xades:QualifyingProperties><xades:UnsignedProperties>
-    <xades:CounterSignature><ds:Signature/></xades:CounterSignature>
-  </xades:UnsignedProperties></xades:QualifyingProperties></ds:Object></ds:Signature>
-</edefter:berat>""".encode()
 
 
 def _record(
@@ -55,7 +23,7 @@ def _record(
     vkn: str,
     zip_name: str = "2025_ocak.zip",
 ):
-    raw = _make_gib_xml(
+    raw = make_gib_xml(
         entries_type=entries_type,
         period_start=period_start,
         unique_id=unique_id,
